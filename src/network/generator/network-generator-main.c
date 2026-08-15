@@ -22,6 +22,7 @@
 #include "strv.h"
 
 #define NETWORK_UNIT_DIRECTORY "/run/systemd/network/"
+#define NETWORKD_CONF_DROPIN_DIRECTORY "/run/systemd/networkd.conf.d/"
 
 static const char *arg_root = NULL;
 
@@ -196,6 +197,7 @@ static int parse_argv(int argc, char *argv[], char ***ret_args) {
 
 static int run(int argc, char *argv[]) {
         _cleanup_(context_clear) Context context = {};
+        _cleanup_free_ char *network_dir = NULL, *networkd_conf_dropin_dir = NULL;
         int r, ret = 0;
 
         LIBSELINUX_NOTE(recommended);
@@ -241,11 +243,16 @@ static int run(int argc, char *argv[]) {
 
         RET_GATHER(ret, context_save(&context));
 
-        static const PickUpCredential table[] = {
-                { "network.conf.",    "/run/systemd/networkd.conf.d/", ".conf"    },
-                { "network.link.",    NETWORK_UNIT_DIRECTORY,          ".link"    },
-                { "network.netdev.",  NETWORK_UNIT_DIRECTORY,          ".netdev"  },
-                { "network.network.", NETWORK_UNIT_DIRECTORY,          ".network" },
+        network_dir = path_join(arg_root, NETWORK_UNIT_DIRECTORY);
+        networkd_conf_dropin_dir = path_join(arg_root, NETWORKD_CONF_DROPIN_DIRECTORY);
+        if (!network_dir || !networkd_conf_dropin_dir)
+                return log_oom();
+
+        const PickUpCredential table[] = {
+                { "network.conf.",    networkd_conf_dropin_dir, ".conf"    },
+                { "network.link.",    network_dir,              ".link"    },
+                { "network.netdev.",  network_dir,              ".netdev"  },
+                { "network.network.", network_dir,              ".network" },
         };
         RET_GATHER(ret, pick_up_credentials(table, ELEMENTSOF(table)));
 
